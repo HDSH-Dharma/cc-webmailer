@@ -38,6 +38,7 @@ class RegistrationController extends Controller
         $data = $request->validated();
         $quantity = (int) $data['quantity'];
         $unitPrice = (int) config("concert.tickets.{$data['ticket_category']}.price");
+        $sendEmail = (bool) config('concert.send_email');
 
         try {
             // The password lives only in Supabase Auth; it is never stored in our own table.
@@ -45,7 +46,7 @@ class RegistrationController extends Controller
                 ? $auth->ensureUser($data['email'], $data['password'], $data['full_name'])
                 : null;
 
-            $registration = DB::transaction(function () use ($data, $quantity, $unitPrice, $authUserId) {
+            $registration = DB::transaction(function () use ($data, $quantity, $unitPrice, $authUserId, $sendEmail) {
                 $registration = Registration::create([
                     'booking_code' => Registration::newBookingCode(),
                     'full_name' => $data['full_name'],
@@ -56,15 +57,19 @@ class RegistrationController extends Controller
                     'ticket_category' => $data['ticket_category'],
                     'quantity' => $quantity,
                     'total_price' => $quantity * $unitPrice,
+                    // No email means no link to click, so confirm straight away.
+                    'confirmed_at' => $sendEmail ? null : now(),
                 ]);
 
-                $mail = Mail::to($registration->email, $registration->full_name);
+                if ($sendEmail) {
+                    $mail = Mail::to($registration->email, $registration->full_name);
 
-                if ($bcc = config('concert.bcc_email')) {
-                    $mail->bcc($bcc);
+                    if ($bcc = config('concert.bcc_email')) {
+                        $mail->bcc($bcc);
+                    }
+
+                    $mail->send(new RegistrationConfirmation($registration));
                 }
-
-                $mail->send(new RegistrationConfirmation($registration));
 
                 return $registration;
             });

@@ -17,6 +17,7 @@ Form pendaftaran tiket konser (Laravel 13) untuk tugas Cloud Computing. Setelah 
 Catatan:
 - Satu email boleh dipakai daftar berkali-kali, jadi dosen bisa tes berulang dengan email yang sama.
 - Kalau SMTP gagal, data **tidak** disimpan (transaksi di-rollback) dan muncul pesan error di form.
+- Webmailer dimatikan (misalnya SMTP diblokir)? Set `CONCERT_SEND_EMAIL=false` di `.env`: tidak ada email dikirim dan tidak ada error, booking langsung *confirmed*. Kode email tetap ada; kembalikan ke `true` untuk memakainya lagi.
 - Opsional: isi `CONCERT_BCC_EMAIL` di `.env` kalau setiap email konfirmasi juga mau dikirimi salinan tersembunyi (BCC) ke alamat tertentu.
 - Nama konser, tagline, tanggal, venue, dan harga tiket bisa diubah di `.env` (`CONCERT_*`) atau `config/concert.php`.
 - Tampilan mengikuti desain portofolio `hdsh.mav.my.id` (maroon `#800000`, aksen hijau `#004d40`, judul serif, mendukung dark mode).

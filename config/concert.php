@@ -63,4 +63,15 @@ return [
 
     'bcc_email' => env('CONCERT_BCC_EMAIL'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Bypass the webmailer (SMTP)
+    |--------------------------------------------------------------------------
+    | Set CONCERT_SEND_EMAIL=false when the mail server is switched off: no email
+    | is sent, nothing fails, and the booking is confirmed right away because there
+    | is no email to click. The mail code stays; set it back to true to use it again.
+    */
+
+    'send_email' => env('CONCERT_SEND_EMAIL', true),
+
 ];

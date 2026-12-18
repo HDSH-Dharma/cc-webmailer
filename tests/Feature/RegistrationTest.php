@@ -239,4 +239,19 @@ class RegistrationTest extends TestCase
 
         $this->get('/tickets')->assertOk()->assertSee('postgres_changes', false)->assertSee('demo.supabase.co', false);
     }
+
+    public function test_the_webmailer_can_be_bypassed_without_an_error(): void
+    {
+        Mail::fake();
+        config(['concert.send_email' => false]);
+
+        $this->post('/register', $this->formData())
+            ->assertRedirect(route('registration.sent'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertTrue(Registration::firstOrFail()->isConfirmed());
+        Mail::assertNothingSent();
+
+        $this->followingRedirects()->post('/register', $this->formData())->assertSee('Email delivery is switched off');
+    }
 }
