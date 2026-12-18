@@ -14,3 +14,5 @@ Route::get('/register/sent', [RegistrationController::class, 'sent'])->name('reg
 Route::get('/register/confirm/{registration}', [RegistrationController::class, 'confirm'])
     ->middleware('signed')
     ->name('registration.confirm');
+
+Route::view('/tickets', 'registration.tickets')->name('registration.tickets');

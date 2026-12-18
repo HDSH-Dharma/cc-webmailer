@@ -16,22 +16,13 @@ class Registration extends Model
         'booking_code',
         'full_name',
         'email',
-        'password',
+        'auth_user_id',
         'birthdate',
         'event',
         'ticket_category',
         'quantity',
         'total_price',
         'confirmed_at',
-    ];
-
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
-     */
-    protected $hidden = [
-        'password',
     ];
 
     /**
@@ -42,7 +33,6 @@ class Registration extends Model
     protected function casts(): array
     {
         return [
-            'password' => 'hashed',
             'birthdate' => 'date',
             'quantity' => 'integer',
             'total_price' => 'integer',

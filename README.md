@@ -158,12 +158,24 @@ Setiap push / pull request ke `main`, GitHub Actions menjalankan `composer insta
 
 Catatan: `deploy.sh` di server memakai `git pull` dengan PAT yang tersimpan di server. Kalau PAT kedaluwarsa, deploy otomatis gagal di langkah `git pull`. Buat PAT baru, lalu di server jalankan `rm ~/.git-credentials` dan `git pull` sekali untuk login ulang.
 
+## 6. Supabase (database, Auth, Realtime)
+
+Default lokal tetap SQLite. Untuk Supabase:
+
+1. Buat project di supabase.com. Isi `.env` dari **Project Settings > API**: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (rahasia, hanya di server).
+2. Ganti database: `DB_CONNECTION=pgsql`, `DB_URL=` string **Session pooler** (Connect > Session pooler), `DB_SSLMODE=require`. Jangan pakai Transaction pooler (:6543), prepared statement Laravel gagal di sana.
+3. `php artisan migrate --force`. Migrasi `enable_supabase_realtime` memasukkan semua tabel schema `public` ke publikasi `supabase_realtime` dan menyalakan RLS. Hanya jalan di Supabase; di SQLite dilewati.
+4. Form register membuat user Supabase Auth (email + password, langsung *confirmed*); password tidak lagi disimpan di tabel `registrations`. Email yang sama boleh daftar lagi asal passwordnya sama.
+5. Buka `/tickets`, login dengan email + password tadi: daftar booking tampil dan berubah langsung saat ada insert/konfirmasi.
+
+Catatan: RLS aktif tanpa policy berarti browser tidak bisa membaca apa pun; satu-satunya policy adalah `registrations` (baca baris milik sendiri). Tabel baru di masa depan perlu `ENABLE ROW LEVEL SECURITY` sendiri.
+
 ## Troubleshooting
 
 | Masalah | Solusi |
 |---|---|
 | `ssh: Connection reset by ... port 22` | Pastikan SSH ke nama domain atau IP publik `103.103.138.174`, bukan `.163`. Kalau masih ditolak, jaringan (misalnya Wi-Fi kampus) atau firewall server memblokir port 22. Coba lewat hotspot HP, atau minta admin server whitelist IP kamu (`curl ifconfig.me`) di CloudPanel → Admin Area → Security → Firewall. |
-| Muncul pesan *"We could not send the confirmation email"* | Cek `MAIL_USERNAME`/`MAIL_PASSWORD` di `.env`. Detail error ada di `storage/logs/laravel.log`, atau set `APP_DEBUG=true` sementara. Setelah mengubah `.env` di server, jalankan `php artisan optimize`. |
+| Muncul pesan *"We could not complete your registration"* | Cek `MAIL_USERNAME`/`MAIL_PASSWORD` di `.env`. Detail error ada di `storage/logs/laravel.log`, atau set `APP_DEBUG=true` sementara. Setelah mengubah `.env` di server, jalankan `php artisan optimize`. |
 | Link konfirmasi selalu "invalid or has expired" | `APP_URL` harus sama persis dengan alamat situs (https vs http), lalu jalankan `php artisan optimize`. Link yang sudah lewat 7 hari memang ditolak. |
 | `composer` mengeluh versi PHP | Laravel 13 butuh PHP ≥ 8.3. Cek `php -v`. Di CloudPanel bisa pakai binary versi spesifik, misalnya `php8.4 /usr/local/bin/composer install`. |
 | Halaman 500 / blank | Lihat `storage/logs/laravel.log`. Pastikan `bash deploy.sh` sudah jalan (migrasi + `APP_KEY`). |

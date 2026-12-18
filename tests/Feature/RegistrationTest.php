@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Mail\RegistrationConfirmation;
 use App\Models\Registration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use RuntimeException;
@@ -38,7 +38,6 @@ class RegistrationTest extends TestCase
             'booking_code' => 'NSL-TEST01',
             'full_name' => 'Haning Galih Rani Kumbara',
             'email' => 'haning.kumbara@ciputra.ac.id',
-            'password' => 'secret-pass-123',
             'birthdate' => '2005-10-07',
             'event' => config('concert.name'),
             'ticket_category' => 'tribune',
@@ -74,7 +73,7 @@ class RegistrationTest extends TestCase
         $this->assertSame(1000000, $registration->total_price);
         $this->assertStringStartsWith('NSL-', $registration->booking_code);
         $this->assertNull($registration->confirmed_at);
-        $this->assertTrue(Hash::check('secret-pass-123', $registration->password));
+        $this->assertNull($registration->auth_user_id);
 
         Mail::assertSent(RegistrationConfirmation::class, function (RegistrationConfirmation $mail) {
             return $mail->hasTo('haning.kumbara@ciputra.ac.id');
@@ -178,5 +177,66 @@ class RegistrationTest extends TestCase
         $this->post('/register', $this->formData())->assertSessionHasErrors('mail');
 
         $this->assertDatabaseCount('registrations', 0);
+    }
+
+    private function enableSupabase(): void
+    {
+        config([
+            'services.supabase.url' => 'https://demo.supabase.co',
+            'services.supabase.anon_key' => 'anon',
+            'services.supabase.service_role_key' => 'service',
+        ]);
+    }
+
+    public function test_registering_creates_a_supabase_auth_user_and_links_it(): void
+    {
+        Mail::fake();
+        $this->enableSupabase();
+        Http::fake(['*/auth/v1/admin/users' => Http::response(['id' => 'uuid-1'], 200)]);
+
+        $this->post('/register', $this->formData())->assertRedirect(route('registration.sent'));
+
+        $this->assertSame('uuid-1', Registration::firstOrFail()->auth_user_id);
+        Http::assertSent(fn ($r) => $r['email'] === 'haning.kumbara@ciputra.ac.id'
+            && $r['password'] === 'secret-pass-123'
+            && $r['email_confirm'] === true);
+    }
+
+    public function test_an_existing_supabase_user_with_the_same_password_is_reused(): void
+    {
+        Mail::fake();
+        $this->enableSupabase();
+        Http::fake([
+            '*/auth/v1/admin/users' => Http::response(['error_code' => 'email_exists'], 422),
+            '*/auth/v1/token*' => Http::response(['user' => ['id' => 'uuid-1']], 200),
+        ]);
+
+        $this->post('/register', $this->formData())->assertRedirect(route('registration.sent'));
+
+        $this->assertSame('uuid-1', Registration::firstOrFail()->auth_user_id);
+    }
+
+    public function test_an_existing_supabase_user_with_another_password_is_rejected(): void
+    {
+        Mail::fake();
+        $this->enableSupabase();
+        Http::fake([
+            '*/auth/v1/admin/users' => Http::response(['error_code' => 'email_exists'], 422),
+            '*/auth/v1/token*' => Http::response(['error_code' => 'invalid_credentials'], 400),
+        ]);
+
+        $this->post('/register', $this->formData())->assertSessionHasErrors('email');
+
+        $this->assertDatabaseCount('registrations', 0);
+        Mail::assertNothingSent();
+    }
+
+    public function test_the_tickets_page_loads_the_realtime_client_when_configured(): void
+    {
+        $this->get('/tickets')->assertOk()->assertSee('not configured');
+
+        $this->enableSupabase();
+
+        $this->get('/tickets')->assertOk()->assertSee('postgres_changes', false)->assertSee('demo.supabase.co', false);
     }
 }
