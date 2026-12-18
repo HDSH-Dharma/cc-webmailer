@@ -73,18 +73,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: TEMP debug deploy credentials (remove after fixing)
-        env:
-          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          D_USER: ${{ vars.DEPLOY_USER }}
-          D_HOST: ${{ vars.DEPLOY_HOST }}
-          D_PORT: ${{ vars.DEPLOY_PORT }}
-        run: |
-          echo "user=[$D_USER] host=[$D_HOST] port=[$D_PORT]"
-          printf '%s\n' "$KEY" > /tmp/k && chmod 600 /tmp/k
-          ssh-keygen -y -f /tmp/k | ssh-keygen -lf - || echo "KEY IS NOT A VALID PRIVATE KEY"
-          rm -f /tmp/k
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
